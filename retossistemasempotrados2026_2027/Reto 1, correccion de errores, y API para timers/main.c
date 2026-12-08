@@ -1,24 +1,26 @@
 #include <stdint.h>
-#include "lpc2378.h" 
+#include "lpc2378.h"
 #include "uart.h"
+#include "timer.h"
 
 volatile uint8_t flags;
+lpc_timer myTimer1;
 
-const char* uint8_tToString(uint8_t number)
+const char *uint8_tToString(uint8_t number)
 {
     static char sNumber[3];
-    if(number >= 100)
+    if (number >= 100)
     {
         sNumber[0] = (number / 100) + '0';
         number %= 100;
-        if(number >= 10)
+        if (number >= 10)
             sNumber[1] = (number / 10) + '0';
         else
-            sNumber[1] = '0'; 
+            sNumber[1] = '0';
         number %= 10;
-        sNumber[2] = number + '0'; 
+        sNumber[2] = number + '0';
     }
-    else if(number >= 10)
+    else if (number >= 10)
     {
         sNumber[0] = (number / 10) + '0';
         number %= 10;
@@ -35,22 +37,6 @@ const char* uint8_tToString(uint8_t number)
     return sNumber;
 }
 
-void delay_ms(uint32_t ms)
-{
-    if (ms == 0u)
-        return;
-
-    T0TCR = 2u;
-    T0TCR = 1u;
-
-    while (T0TC < ms)
-    {
-        // Espera activa
-    }
-
-    T0TCR = 0u;
-}
-
 /* Required by startup.S */
 void irq_handler_c(void)
 {
@@ -58,25 +44,26 @@ void irq_handler_c(void)
     if (VICIRQStatus & (1u << 14))
     {
         flags |= (1u << 0);
-        T0TC = 0;
+        timer_reset(&myTimer1);
         EXTINT = (1u << 0);
     }
-    // TIMER0 ??
-    else if(VICIRQStatus & (1u << 4))
+    // TIMER1 ??
+    else if (VICIRQStatus & (1u << 5))
     {
         // es un match del canal 0?
-        if(T0IR & (1u << 0))
+        if (T1IR & (1u << 0))
         {
             flags |= (1u << 1);
-            T0IR = (1u << 0);
-        }   
+            timer_clear_irq(&myTimer1);
+        }
     }
 }
 
 /* Required by startup.S */
 void fiq_handler_c(void)
 {
-    for (;;) {
+    for (;;)
+    {
     }
 }
 
@@ -92,7 +79,7 @@ int main(void)
 
     lpc_uart myUart1;
     uint8_t err = uart_init(1, 9600, &myUart1);
-    if(err == ERR_UART_OK)
+    if (err == ERR_UART_OK)
     {
         FIO2SET0 = (1u << 0);
     }
@@ -106,38 +93,38 @@ int main(void)
     }
     else
         FIO2SET0 = (1u << 3);
-    if(myUart1.configured)
-        uart_print(&myUart1, "Reto 1, versión 1!\r\n");
+
+    if (myUart1.configured)
+        uart_print(&myUart1, "Reto 1, versión 2 (Timer1 + API)!\r\n");
 
     EXTMODE |= (1u << 0);
     EXTPOLAR &= ~(1u << 0);
     EXTINT = (1u << 0);
     VICIntSelect &= ~(1u << 14);
-    
-    PCLKSEL0 &= ~(1u << 3);
 
-    T0PR = 3999u;
-    T0MR0 = 5000;
-    T0MCR = 3u;
-    T0IR = 0xFFu;
-    VICIntSelect &= ~(1u << 4);
+    // Configuración de Timer1 mediante la API (3999 -> 1 ms por tick, 5000 ms = 5 s)
+    uint8_t timerErr = timer_init(1, 3999u, &myTimer1);
+    if (timerErr != ERR_TIMER_OK && myUart1.configured)
+    {
+        uart_print(&myUart1, "Error al inicializar Timer1!\r\n");
+    }
 
     flags = 0;
     uint8_t counter = 0;
-    VICIntEnable |=(1u << 14);
-    VICIntEnable |=(1u << 4);
-    T0TCR = 1u;
-    while(1)
+    VICIntEnable |= (1u << 14);
+    timer_start(&myTimer1);
+
+    while (1)
     {
         PCON |= (1u << 0);
-        if(flags)
+        if (flags)
         {
             if (flags & (1u << 0))
                 uart_print(&myUart1, "botón pulsado!\r\n ");
             else
-                uart_print(&myUart1, "tiempo expirado!\r\n "); 
+                uart_print(&myUart1, "tiempo expirado!\r\n ");
             counter++;
-            FIO2CLR0 = ~counter; 
+            FIO2CLR0 = ~counter;
             FIO2SET0 = counter;
             uart_print(&myUart1, "printing number: ");
             uart_print(&myUart1, uint8_tToString(counter));
