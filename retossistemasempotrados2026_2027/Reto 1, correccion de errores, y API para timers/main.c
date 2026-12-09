@@ -121,7 +121,7 @@ int main(void)
         {
             if (flags & (1u << 0))
                 uart_print(&myUart1, "botón pulsado!\r\n ");
-            else
+            else if(flags & (1u<<1))
                 uart_print(&myUart1, "tiempo expirado!\r\n ");
             counter++;
             FIO2CLR0 = ~counter;
