@@ -78,4 +78,18 @@
 #define T0MCR       (*(volatile uint16_t*) 0xE0004014u)
 #define T0IR        (*(volatile uint8_t*) 0xE0004000u)
 
+//timer 1
+//registro del contador del timer1, pág:556
+#define T1TC (*(volatile uint32_t*)0xE0008008u)
+//preescalador, pág 556 adapta la frecuencia que llega al timer1 de la forma FTC= frecuenciaTimer1/(T1PR+1)
+#define T1PR (*(volatile uint32_t*)0xE000800Cu)
+// registro de control, emplea dos bits, el primero para o enciende el contador del timer1
+// el segundo bit, cuando activo, resetea el contador.
+#define T1TCR (*(volatile uint8_t*)0xE0008004u)
+// interrupciones de tiempo
+#define T1MR0  (*(volatile uint32_t*)0xE0008018u)
+#define T1MCR (*(volatile uint16_t*)0xE0008014u)
+//MR0 es el que establece el valor y cuando TC llega a ese valor se genera una interrupcion y se resetea el registro del timer 1. 
+#define T1IR  (*(volatile uint8_t *)0xE0008000u)
+//lo que recoge la interrupcion
 #endif
